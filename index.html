@@ -1,0 +1,437 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Mãos VR PS1</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;background:#101018;color:#eee;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+body{padding:env(safe-area-inset-top) 12px env(safe-area-inset-bottom);max-width:560px;margin:0 auto}
+h1{font-size:20px;margin:14px 0 4px}
+p{margin:6px 0;line-height:1.4}
+.small{font-size:13px;opacity:.75}
+label{display:block;margin:12px 0 4px;font-size:14px}
+input{width:100%;padding:14px;border-radius:10px;border:1px solid #444;background:#1c1c28;color:#fff;font-size:18px}
+#code{text-transform:uppercase;letter-spacing:6px;text-align:center;font-size:26px}
+button{padding:14px 16px;border-radius:10px;border:0;background:#3b82f6;color:#fff;font-size:16px;font-weight:600;margin:6px 4px 0 0}
+button.sec{background:#2b2b3a}
+button.big{width:100%;margin:10px 0 0;padding:16px}
+button:disabled{opacity:.5}
+.hide{display:none!important}
+#err{background:#7f1d1d;border-radius:10px;padding:12px;margin:10px 0;white-space:pre-line}
+#warn{background:#78350f;border-radius:10px;padding:10px;margin:10px 0}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.chip{padding:6px 10px;border-radius:999px;background:#2b2b3a;font-size:13px}
+.chip.ok{background:#14532d}.chip.bad{background:#7f1d1d}.chip.wait{background:#78350f}
+#stage{position:relative;width:100%;aspect-ratio:4/3;background:#000;border-radius:12px;overflow:hidden;margin-top:8px}
+#stage video,#stage canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.mirror{transform:scaleX(-1)}
+#gest{text-align:center;margin:10px 0}
+#gest .e{font-size:64px;line-height:1}
+#gest .n{font-size:18px;font-weight:700}
+#bar{height:10px;border-radius:5px;background:#2b2b3a;position:relative;margin:8px 0}
+#bar i{position:absolute;top:-3px;width:4px;height:16px;background:#3b82f6;left:50%;border-radius:2px}
+#bar b{position:absolute;left:50%;top:0;bottom:0;width:2px;background:#666}
+#help{position:fixed;inset:0;background:#000d;display:flex;align-items:center;justify-content:center;padding:16px;z-index:9}
+#help .card{background:#1c1c28;border-radius:16px;padding:18px;max-width:520px;width:100%;max-height:90vh;overflow:auto}
+table{width:100%;border-collapse:collapse;margin:8px 0}
+td{padding:8px 6px;border-bottom:1px solid #333;vertical-align:middle}
+td:first-child{font-size:30px;width:52px;text-align:center}
+.code{font-size:34px;letter-spacing:6px;font-weight:800;text-align:center}
+</style>
+</head>
+<body>
+<h1>🖐️ Mãos do VR PS1</h1>
+
+<div id="err" class="hide" role="alert"></div>
+<div id="warn" class="hide"></div>
+
+<!-- ========== TELA 1: CONFIGURAR ========== -->
+<section id="setup">
+  <p class="small">Este celular é a "câmera das mãos". Deixe ele apoiado, de frente pra você, com a tela ligada.</p>
+
+  <div id="fbBox">
+    <label for="fb">URL do Firebase (só na primeira vez)</label>
+    <input id="fb" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="https://xxxx-default-rtdb.firebaseio.com">
+  </div>
+  <p id="fbSaved" class="small hide">Firebase já salvo neste celular. <a href="#" id="fbForget" style="color:#93c5fd">Trocar</a></p>
+
+  <label for="code">Código que aparece no jogo (PS4)</label>
+  <input id="code" maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="K7MQ4">
+  <p class="small">No PS4: aperte o touchpad para ver o código e o tutorial.</p>
+
+  <button class="big" id="go">Conectar e ligar a câmera</button>
+  <button class="big sec" id="test">Só testar os gestos (sem jogo)</button>
+  <button class="big sec" id="helpBtn">Como funciona / gestos</button>
+</section>
+
+<!-- ========== TELA 2: RODANDO ========== -->
+<section id="run" class="hide">
+  <div class="chips">
+    <span class="chip wait" id="cCam">Câmera…</span>
+    <span class="chip wait" id="cHand">Mão…</span>
+    <span class="chip wait" id="cNet">Internet…</span>
+    <span class="chip wait" id="cGame">Jogo…</span>
+  </div>
+  <div id="stage"><video id="vid" playsinline muted autoplay></video><canvas id="cv"></canvas></div>
+  <div id="gest"><div class="e" id="gE">❔</div><div class="n" id="gN">Mostre sua mão</div><div class="small" id="gA"></div></div>
+  <div id="bar"><b></b><i id="barI"></i></div>
+  <p class="small" style="text-align:center">Barra: mão pra esquerda ou direita vira o personagem.</p>
+  <button class="sec" id="swap">🔄 Trocar câmera</button>
+  <button class="sec" id="inv">↔️ Inverter esq/dir</button>
+  <button class="sec" id="helpBtn2">❓ Gestos</button>
+  <button class="sec" id="stop">⏹ Desconectar</button>
+</section>
+
+<!-- ========== AJUDA / TUTORIAL ========== -->
+<div id="help" class="hide"><div class="card">
+  <h1 id="hT">Como funciona</h1>
+  <div id="hB"></div>
+  <div style="display:flex;justify-content:space-between;margin-top:12px">
+    <button class="sec" id="hPrev">Voltar</button>
+    <span class="small" id="hPg" style="align-self:center"></span>
+    <button id="hNext">Próximo</button>
+  </div>
+  <button class="sec big" id="hClose">Fechar</button>
+</div></div>
+
+<script>
+"use strict";
+/* >>> COLE AQUI a URL do seu Firebase (uma vez só). Com ela preenchida, ninguém mais precisa digitar nada. <<< */
+const DEFAULT_FB="https://vr-ps1-hangout-default-rtdb.firebaseio.com";
+/* >>> COLE AQUI a "Web API Key" do Firebase (Configurações do projeto > Geral). Ela é pública, não é senha. <<< */
+const DEFAULT_KEY="AIzaSyCcBFtmgv_HU581AXWit76PdUzp-sxfXAs";
+const MP_VER="0.4.1675469240";
+const MP_BASE="https://cdn.jsdelivr.net/npm/@mediapipe/hands@"+MP_VER;
+const $=id=>document.getElementById(id);
+const LS={
+  get(k){try{return localStorage.getItem(k)}catch(e){return null}},
+  set(k,v){try{localStorage.setItem(k,v)}catch(e){}},
+  del(k){try{localStorage.removeItem(k)}catch(e){}}
+};
+
+/* ---------- Gestos ---------- */
+const G={
+  none :{e:"❔",n:"Sem mão",a:"personagem parado"},
+  open :{e:"🖐️",n:"Mão aberta",a:"parar / soltar objeto"},
+  fist :{e:"✊",n:"Punho fechado",a:"pegar objeto"},
+  point:{e:"☝️",n:"Só o indicador",a:"andar pra frente"},
+  peace:{e:"✌️",n:"Dois dedos",a:"andar de ré"},
+  thumb:{e:"👍",n:"Joinha",a:"pular"},
+  shaka:{e:"🤙",n:"Hang loose",a:"correr pra frente"}
+};
+
+function dist(a,b){return Math.hypot(a.x-b.x,a.y-b.y,(a.z-b.z)*0.5)}
+function fingerUp(l,tip,pip){return dist(l[tip],l[0])>dist(l[pip],l[0])*1.12}
+function classify(l){
+  const size=dist(l[0],l[9])||0.0001;
+  const idx=fingerUp(l,8,6),mid=fingerUp(l,12,10),rng=fingerUp(l,16,14),pky=fingerUp(l,20,18);
+  const thumbOut=dist(l[4],l[17])>dist(l[3],l[17])*1.08&&dist(l[4],l[5])>size*0.55;
+  const n=(idx?1:0)+(mid?1:0)+(rng?1:0)+(pky?1:0);
+  if(n>=4)return"open";
+  if(n===0){
+    if(thumbOut&&l[4].y<l[5].y-size*0.3)return"thumb";
+    return"fist";
+  }
+  if(idx&&!mid&&!rng&&!pky)return"point";
+  if(idx&&mid&&!rng&&!pky)return"peace";
+  if(!idx&&!mid&&!rng&&pky&&thumbOut)return"shaka";
+  return"open"; // dúvida = parado (mais seguro)
+}
+const DEAD=0.08,RANGE=0.30;
+function steerOf(x,invert){ // x: 0..1 na imagem sem espelho; câmera olha pra você
+  let ux=1-x; if(invert)ux=1-ux;
+  const dx=ux-0.5,a=Math.abs(dx);
+  if(a<DEAD)return 0;
+  const v=Math.min(1,(a-DEAD)/(RANGE-DEAD))*Math.sign(dx);
+  return Math.round(v*10)/10;
+}
+
+/* ---------- Estado ---------- */
+const S={
+  fb:"",code:"",test:false,running:false,facing:"user",invert:LS.get("inv")==="1",
+  stream:null,hands:null,wake:null,
+  stable:"none",cand:"none",candN:0,missing:0,steer:0,hx:0.5,hy:0.5,
+  sent:{g:"",s:99,c:-1,x:-1,y:-1},lastSend:0,inflight:false,dirty:false,lastOk:0,netFails:0,
+  lastR:null,lastRChange:0,timers:[],loopTimer:0,lastFrame:0
+};
+
+/* ---------- UI helpers ---------- */
+function showErr(msg){const e=$("err");if(!msg){e.classList.add("hide");return}e.textContent=msg;e.classList.remove("hide")}
+function showWarn(msg){const e=$("warn");if(!msg){e.classList.add("hide");return}e.textContent=msg;e.classList.remove("hide")}
+function chip(id,cls,txt){const c=$(id);c.className="chip "+cls;c.textContent=txt}
+function normCode(v){return(v||"").toUpperCase().replace(/[^A-Z0-9]/g,"")}
+function normFb(v){
+  v=(v||"").trim().replace(/\/+$/,"").replace(/\.json$/,"");
+  if(!/^https:\/\/[a-z0-9.-]+\.(firebaseio\.com|firebasedatabase\.app)$/i.test(v))return"";
+  return v;
+}
+function showGesture(g){
+  const d=G[g]||G.none;
+  $("gE").textContent=d.e;$("gN").textContent=d.n;$("gA").textContent=d.a;
+}
+
+/* ---------- Início ---------- */
+function init(){
+  const q=new URLSearchParams(location.search);
+  const qfb=normFb(q.get("fb")),qc=normCode(q.get("c"));
+  if(qfb)LS.set("fb",qfb);
+  if(qfb||q.has("c")){try{history.replaceState(null,"",location.pathname)}catch(e){}}
+  const saved=LS.get("fb")||"";
+  if(normFb(DEFAULT_FB)){$("fbBox").classList.add("hide")} // URL já fixa na página
+  else if(saved){$("fb").value=saved;$("fbBox").classList.add("hide");$("fbSaved").classList.remove("hide")}
+  $("code").value=qc||"";
+  if(location.protocol!=="https:"&&location.hostname!=="localhost")
+    showErr("Esta página precisa abrir por HTTPS (o link do Netlify já é). Sem isso a câmera não liga.");
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)
+    showErr("Este navegador não permite usar a câmera. Abra no Chrome ou Safari, fora de apps como Instagram ou WhatsApp.");
+  if(!LS.get("tut")){openHelp(0,true)}
+}
+$("fbForget").onclick=e=>{e.preventDefault();LS.del("fb");$("fb").value="";$("fbBox").classList.remove("hide");$("fbSaved").classList.add("hide")};
+
+$("go").onclick=()=>start(false);
+$("test").onclick=()=>start(true);
+$("helpBtn").onclick=$("helpBtn2").onclick=()=>openHelp(0,false);
+$("stop").onclick=()=>stopAll("Desconectado.");
+$("swap").onclick=async()=>{S.facing=S.facing==="user"?"environment":"user";await restartCamera()};
+$("inv").onclick=()=>{S.invert=!S.invert;LS.set("inv",S.invert?"1":"0");showWarn("Esquerda/direita "+(S.invert?"invertidas":"normais")+".");setTimeout(()=>showWarn(""),2000)};
+
+async function start(test){
+  showErr("");showWarn("");
+  S.test=test;
+  if(!test){
+    S.fb=normFb(DEFAULT_FB)||normFb($("fb").value||LS.get("fb"));
+    S.code=normCode($("code").value);
+    if(!S.fb){showErr("URL do Firebase inválida.\nEla começa com https:// e termina com firebaseio.com ou firebasedatabase.app.");return}
+    if(S.code.length<4){showErr("Digite o código que aparece no jogo (4 a 12 letras/números).\nNo PS4, aperte o touchpad pra ver o código.");return}
+    $("go").disabled=true;
+    const au=await ensureAuth();
+    if(!au.ok){$("go").disabled=false;showErr(au.msg);return}
+    const r=await fbCall("PATCH","rooms/"+S.code,roomBody({c:0,g:"none",s:0}));
+    $("go").disabled=false;
+    if(!r.ok){showErr(r.msg);return}
+    LS.set("fb",S.fb);
+  }
+  try{await startCamera()}catch(e){showErr(camMsg(e));return}
+  try{await loadHands()}catch(e){showErr("Não consegui carregar o detector de mãos (precisa de internet).\nTente de novo. Se persistir, troque de rede (Wi-Fi/4G).");stopCamera();return}
+  $("setup").classList.add("hide");$("run").classList.remove("hide");
+  S.running=true;S.stable="none";S.cand="none";S.candN=0;S.missing=0;S.sent={g:"",s:99,c:-1,x:-1,y:-1};
+  chip("cCam","ok","Câmera ok");chip("cHand","wait","Sem mão");
+  chip("cNet",test?"wait":"wait",test?"Modo teste":"Internet…");
+  chip("cGame",test?"wait":"wait",test?"Sem jogo":"Aguardando jogo…");
+  showGesture("none");acquireWake();
+  S.timers.push(setInterval(heartbeat,1500));
+  if(!test)S.timers.push(setInterval(pollAck,4000));
+  loop();
+}
+
+function camMsg(e){
+  const n=e&&e.name;
+  if(n==="NotAllowedError"||n==="SecurityError")return"Câmera bloqueada.\nToque no cadeado da barra de endereço > Permissões > Câmera > Permitir, e recarregue a página.";
+  if(n==="NotFoundError"||n==="OverconstrainedError")return"Não achei uma câmera neste celular. Tente 'Trocar câmera'.";
+  if(n==="NotReadableError")return"A câmera está em uso por outro app. Feche os outros apps (Câmera, Zoom, etc.) e tente de novo.";
+  return"Erro ao abrir a câmera: "+(n||e);
+}
+
+async function startCamera(){
+  stopCamera();
+  S.stream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:S.facing,width:{ideal:480},height:{ideal:360},frameRate:{ideal:30}}});
+  const v=$("vid");v.srcObject=S.stream;
+  await v.play().catch(()=>{});
+  const front=S.facing==="user";
+  $("vid").classList.toggle("mirror",front);$("cv").classList.toggle("mirror",front);
+  S.stream.getVideoTracks().forEach(t=>t.addEventListener("ended",()=>{if(S.running){chip("cCam","bad","Câmera parou");showErr("A câmera parou. Toque em 'Trocar câmera' ou reconecte.")}}));
+}
+function stopCamera(){if(S.stream){S.stream.getTracks().forEach(t=>t.stop());S.stream=null}}
+async function restartCamera(){try{await startCamera();showErr("");chip("cCam","ok","Câmera ok")}catch(e){showErr(camMsg(e))}}
+
+function loadScript(src,ms){
+  return new Promise((res,rej)=>{
+    const s=document.createElement("script");s.src=src;s.crossOrigin="anonymous";
+    const t=setTimeout(()=>rej(new Error("timeout")),ms);
+    s.onload=()=>{clearTimeout(t);res()};
+    s.onerror=()=>{clearTimeout(t);rej(new Error("load"))};
+    document.head.appendChild(s);
+  });
+}
+async function loadHands(){
+  if(S.hands)return;
+  if(!window.Hands)await loadScript(MP_BASE+"/hands.js",20000);
+  const h=new window.Hands({locateFile:f=>MP_BASE+"/"+f});
+  h.setOptions({maxNumHands:2,modelComplexity:0,minDetectionConfidence:0.6,minTrackingConfidence:0.5});
+  h.onResults(onResults);
+  await h.initialize();
+  S.hands=h;
+}
+
+/* ---------- Loop de detecção (~20 fps) ---------- */
+let busy=false;
+function loop(){
+  if(!S.running)return;
+  const now=performance.now(),v=$("vid");
+  if(!busy&&!document.hidden&&v.readyState>=2&&now-S.lastFrame>48){
+    busy=true;S.lastFrame=now;
+    S.hands.send({image:v}).catch(()=>{}).finally(()=>{busy=false});
+  }
+  S.loopTimer=requestAnimationFrame(loop);
+}
+
+function onResults(res){
+  const cv=$("cv"),ctx=cv.getContext("2d");
+  if(cv.width!==$("vid").videoWidth&&$("vid").videoWidth){cv.width=$("vid").videoWidth;cv.height=$("vid").videoHeight}
+  ctx.clearRect(0,0,cv.width,cv.height);
+  const all=res.multiHandLandmarks||[];
+  let best=null,bs=0;
+  for(const l of all){const s=dist(l[0],l[9]);if(s>bs){bs=s;best=l}}
+  let g="none",st=0;
+  if(!best||bs<0.04){ // sem mão ou muito longe
+    S.missing++;
+    if(S.missing<5)return; // tolera falhas curtas
+  }else{
+    S.missing=0;
+    g=classify(best);
+    st=steerOf(best[9].x,S.invert);
+    S.hx=Math.round((S.invert?best[9].x:1-best[9].x)*20)/20;S.hy=Math.round(best[9].y*20)/20;
+    ctx.fillStyle="#3b82f6";
+    for(const p of best){ctx.beginPath();ctx.arc(p.x*cv.width,p.y*cv.height,4,0,7);ctx.fill()}
+  }
+  // debounce: troca só após 3 quadros iguais
+  if(g===S.stable){S.cand=g;S.candN=0}
+  else if(g===S.cand){if(++S.candN>=3){S.stable=g;S.candN=0}}
+  else{S.cand=g;S.candN=1}
+  const moving=(S.stable==="point"||S.stable==="peace"||S.stable==="shaka");
+  S.steer=moving?st:0;
+  chip("cHand",S.stable==="none"?"wait":"ok",S.stable==="none"?"Sem mão":"Mão ok");
+  showGesture(S.stable);
+  $("barI").style.left=(50+S.steer*48)+"%";
+  send();
+}
+
+/* ---------- Firebase ---------- */
+/* ---------- Login anônimo (cada celular vira "dono" da própria sala) ---------- */
+const AUTH={tok:"",rt:LS.get("rt")||"",uid:"",exp:0,p:null};
+function setAuth(tok,rt,uid,sec){AUTH.tok=tok;AUTH.rt=rt;AUTH.uid=uid;AUTH.exp=Date.now()+(sec||3600)*1000;LS.set("rt",rt)}
+async function doAuth(){
+  const KEY=DEFAULT_KEY;
+  if(!KEY)return{ok:false,msg:"Falta a chave de API do Firebase na página (linha DEFAULT_KEY do index.html)."};
+  try{
+    if(AUTH.rt){
+      const r=await fetch("https://securetoken.googleapis.com/v1/token?key="+KEY,{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:"grant_type=refresh_token&refresh_token="+encodeURIComponent(AUTH.rt)});
+      if(r.ok){const j=await r.json();setAuth(j.id_token,j.refresh_token,j.user_id,+j.expires_in);return{ok:true}}
+    }
+    const r=await fetch("https://identitytoolkit.googleapis.com/v1/accounts:signUp?key="+KEY,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({returnSecureToken:true})});
+    const j=await r.json().catch(()=>({}));
+    if(r.ok){setAuth(j.idToken,j.refreshToken,j.localId,+j.expiresIn);return{ok:true}}
+    const m=(j.error&&j.error.message)||"";
+    if(/OPERATION_NOT_ALLOWED|ADMIN_ONLY/.test(m))return{ok:false,msg:"O login anônimo está desligado.\nNo Firebase: Authentication > Sign-in method > Anonymous > Ativar > Salvar."};
+    if(/API_KEY|API key/i.test(m))return{ok:false,msg:"A chave de API do Firebase está errada. Copie de novo em Configurações do projeto > Geral."};
+    if(/TOO_MANY/.test(m))return{ok:false,msg:"Muitas tentativas de login deste celular. Espere alguns minutos."};
+    return{ok:false,msg:"Não consegui entrar no Firebase ("+(m||r.status)+")."};
+  }catch(e){return{ok:false,msg:"Sem internet para entrar no Firebase."}}
+}
+function ensureAuth(){
+  if(AUTH.tok&&Date.now()<AUTH.exp-120000)return Promise.resolve({ok:true});
+  if(!AUTH.p)AUTH.p=doAuth().finally(()=>{AUTH.p=null});
+  return AUTH.p;
+}
+function roomBody(x){return Object.assign({},x,{o:AUTH.uid,v:2,t:{".sv":"timestamp"}})}
+
+/* ---------- Firebase ---------- */
+async function fbCall(method,path,body,pub,retry){
+  if(!pub){const a=await ensureAuth();if(!a.ok)return a}
+  if(body&&"o" in body)body.o=AUTH.uid;
+  const q=(!pub&&AUTH.tok)?"?auth="+AUTH.tok:"";
+  const ctl=new AbortController(),t=setTimeout(()=>ctl.abort(),5000);
+  try{
+    const r=await fetch(S.fb+"/"+path+".json"+q,{method,body:body?JSON.stringify(body):undefined,headers:body?{"Content-Type":"application/json"}:undefined,signal:ctl.signal,cache:"no-store"});
+    clearTimeout(t);
+    if(r.ok)return{ok:true,data:await r.json().catch(()=>null)};
+    if((r.status===401||r.status===403)&&!pub&&!retry){AUTH.exp=0;return fbCall(method,path,body,pub,true)}
+    if(r.status===401||r.status===403)return{ok:false,msg:"O Firebase recusou.\nCausas comuns: (1) esse código já é de outro celular, peça um código novo no jogo (botão △); (2) as regras novas ainda não foram publicadas."};
+    if(r.status===404)return{ok:false,msg:"Firebase não encontrado. Confira a URL."};
+    return{ok:false,msg:"Firebase respondeu erro "+r.status+"."};
+  }catch(e){
+    clearTimeout(t);
+    return{ok:false,msg:"Sem conexão com o Firebase.\nConfira a internet do celular."};
+  }
+}
+function send(force){
+  if(S.test)return;
+  const c=S.stable==="fist"?1:0,g=S.stable,s=S.steer;
+  const x=c?S.hx:0.5,y=c?S.hy:0.5; // posição só importa com o punho fechado (arrastar objeto)
+  const changed=g!==S.sent.g||s!==S.sent.s||c!==S.sent.c||x!==S.sent.x||y!==S.sent.y;
+  if(!changed&&!force)return;
+  if(S.inflight||performance.now()-S.lastSend<120){S.dirty=true;setTimeout(()=>{if(S.dirty&&S.running)send(true)},130);return}
+  S.dirty=false;S.inflight=true;S.lastSend=performance.now();
+  S.sent={g,s,c,x,y};
+  fbCall("PATCH","rooms/"+S.code,roomBody({c,g,s,x,y})).then(r=>{
+    S.inflight=false;
+    if(r.ok){S.lastOk=Date.now();S.netFails=0;chip("cNet","ok","Internet ok");showErr("")}
+    else{S.netFails++;S.sent.g="";chip("cNet","bad","Sem sinal");if(S.netFails>=2)showErr(r.msg)}
+  });
+}
+function heartbeat(){if(S.running&&!S.test&&!document.hidden)send(true)}
+async function pollAck(){
+  if(!S.running||S.test||document.hidden)return;
+  const r=await fbCall("GET","acks/"+S.code+"/r",null,true);
+  if(!r.ok)return;
+  const now=Date.now();
+  if(r.data!==S.lastR){S.lastR=r.data;S.lastRChange=now}
+  if(r.data!=null&&now-S.lastRChange<45000)chip("cGame","ok","Jogo conectado");
+  else if(r.data!=null)chip("cGame","bad","Jogo parou de responder");
+  else chip("cGame","wait","Aguardando jogo…");
+}
+
+/* ---------- Tela ligada / segundo plano ---------- */
+async function acquireWake(){
+  if(!("wakeLock" in navigator)){showWarn("Este navegador não segura a tela ligada. Deixe o tempo de tela do celular em 10 min ou mais.");return}
+  try{S.wake=await navigator.wakeLock.request("screen")}catch(e){showWarn("Não consegui manter a tela ligada. Aumente o tempo de tela do celular.")}
+}
+document.addEventListener("visibilitychange",()=>{
+  if(!S.running)return;
+  if(document.hidden){return}
+  acquireWake();
+  showWarn("Você saiu da página e as mãos pararam. Voltou, tudo certo.");
+  setTimeout(()=>showWarn(""),3000);
+  S.sent.g="";send(true);
+});
+window.addEventListener("online",()=>{if(S.running){showErr("");send(true)}});
+window.addEventListener("offline",()=>{if(S.running){chip("cNet","bad","Sem internet");showWarn("Sem internet. O personagem para sozinho no jogo.")}});
+
+function stopAll(msg){
+  S.running=false;cancelAnimationFrame(S.loopTimer);
+  S.timers.forEach(clearInterval);S.timers=[];
+  if(!S.test&&S.fb&&S.code){S.stable="none";S.steer=0;fbCall("PATCH","rooms/"+S.code,roomBody({c:0,g:"none",s:0}))}
+  stopCamera();
+  if(S.wake){try{S.wake.release()}catch(e){}S.wake=null}
+  $("run").classList.add("hide");$("setup").classList.remove("hide");
+  if(msg){showWarn(msg);setTimeout(()=>showWarn(""),2500)}
+}
+window.addEventListener("pagehide",()=>{if(S.running&&!S.test&&S.fb&&S.code){if(AUTH.tok)fetch(S.fb+"/rooms/"+S.code+".json?auth="+AUTH.tok,{method:"PATCH",keepalive:true,body:JSON.stringify(roomBody({c:0,g:"none",s:0}))}).catch(()=>{})}});
+
+/* ---------- Tutorial ---------- */
+let hp=0;
+const gestRows=Object.keys(G).filter(k=>k!=="none").map(k=>"<tr><td>"+G[k].e+"</td><td><b>"+G[k].n+"</b><br><span class='small'>"+G[k].a+"</span></td></tr>").join("");
+const PAGES=[
+  {t:"Bem-vindo",h:()=>"<p>Aqui o seu celular vira a <b>câmera das mãos</b>. Você faz gestos na frente dele e o personagem no PS4 anda, pula e pega coisas.</p><p>São 3 aparelhos: <b>PS4</b> (tela), <b>celular na cabeça</b> (olhar) e <b>este celular</b> (mãos).</p>"},
+  {t:"Conectar",h:()=>"<p>1. No PS4, entre no jogo e aperte o <b>touchpad</b>.<br>2. Vai aparecer um <b>código</b> grande, tipo:</p><div class='code'>K7MQ4</div><p>3. Digite ele aqui e toque em <b>Conectar</b>. Os 4 selinhos em cima ficam verdes quando está tudo certo.</p><p class='small'>O código muda se você pedir um novo no jogo (botão Y).</p>"},
+  {t:"Gestos",h:()=>"<table>"+gestRows+"</table><p class='small'>Com ☝️ ✌️ ou 🤙: mover a mão pra esquerda ou direita da tela faz o personagem virar.</p>"},
+  {t:"Posição",h:()=>"<p>• Apoie o celular parado, de frente pra você, a uns <b>40 a 70 cm</b>.<br>• Deixe a mão <b>toda aparecendo</b> e com boa luz (nada de luz forte atrás de você).<br>• Use <b>uma mão</b> só. Se aparecerem duas, vale a mais próxima.<br>• Se esquerda e direita ficarem trocadas, toque em ↔️ <b>Inverter</b>.</p>"},
+  {t:"Segurança",h:()=>"<p>Se o personagem ficar andando sozinho é impossível: se a mão sumir, a internet cair ou você sair desta página, ele <b>para sozinho</b> em poucos segundos.</p><p>Dica: abra '🖐️ Só testar os gestos' pra treinar sem o jogo.</p>"}
+];
+function openHelp(i,first){hp=i;$("help").classList.remove("hide");renderHelp();if(first)LS.set("tut","1")}
+function renderHelp(){
+  const p=PAGES[hp];$("hT").textContent=p.t;$("hB").innerHTML=p.h();
+  $("hPg").textContent=(hp+1)+" / "+PAGES.length;
+  $("hPrev").style.visibility=hp?"visible":"hidden";
+  $("hNext").textContent=hp===PAGES.length-1?"Entendi":"Próximo";
+}
+$("hPrev").onclick=()=>{if(hp>0){hp--;renderHelp()}};
+$("hNext").onclick=()=>{if(hp<PAGES.length-1){hp++;renderHelp()}else{$("help").classList.add("hide");LS.set("tut","1")}};
+$("hClose").onclick=()=>{$("help").classList.add("hide");LS.set("tut","1")};
+init(); // por último: tudo já está declarado
+</script>
+</body>
+</html>
